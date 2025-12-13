@@ -9,8 +9,7 @@ import json
 
 today = datetime.now().strftime("%Y-%m-%d")
 
-prompt = input("\n\033[90mGet Stats: \033[0m")
-print("")
+
 
 @tool
 def get_all_teams() -> str:
@@ -64,7 +63,7 @@ def get_all_teams() -> str:
             output += f"{team_id:<36} {team_name:<30} {alias:<6} {conference:<4} {division:<6}\n"
         
         output += "\n" + "=" * 80 + "\n"
-        output += "💾 CACHE THIS DATA - Use these team_ids to resolve team names throughout analysis\n"
+        output += "CACHE THIS DATA - Use these team_ids to resolve team names throughout analysis\n"
         output += "Format: {market} {name} ({alias})\n"
         output += "=" * 80 + "\n"
         
@@ -695,45 +694,45 @@ def compare_players(player1_name: str, player2_name: str) -> str:
             if pos == 'QB':
                 p1_ypg = (s1[12] or 0) / g1
                 p2_ypg = (s2[12] or 0) / g2
-                output += f"• Passing Yards/Game: {p1['name']} {p1_ypg:.1f} vs {p2['name']} {p2_ypg:.1f}\n"
+                output += f"- Passing Yards/Game: {p1['name']} {p1_ypg:.1f} vs {p2['name']} {p2_ypg:.1f}\n"
 
                 p1_td_rate = (s1[13] or 0) / g1
                 p2_td_rate = (s2[13] or 0) / g2
-                output += f"• TD/Game: {p1['name']} {p1_td_rate:.1f} vs {p2['name']} {p2_td_rate:.1f}\n"
+                output += f"- TD/Game: {p1['name']} {p1_td_rate:.1f} vs {p2['name']} {p2_td_rate:.1f}\n"
 
             elif pos in ['RB', 'FB']:
                 p1_rush_ypg = (s1[7] or 0) / g1
                 p2_rush_ypg = (s2[7] or 0) / g2
-                output += f"• Rushing Yards/Game: {p1['name']} {p1_rush_ypg:.1f} vs {p2['name']} {p2_rush_ypg:.1f}\n"
+                output += f"- Rushing Yards/Game: {p1['name']} {p1_rush_ypg:.1f} vs {p2['name']} {p2_rush_ypg:.1f}\n"
 
                 p1_total_tds = (s1[8] or 0) + (s1[3] or 0)
                 p2_total_tds = (s2[8] or 0) + (s2[3] or 0)
-                output += f"• Total TDs: {p1['name']} {p1_total_tds} vs {p2['name']} {p2_total_tds}\n"
+                output += f"- Total TDs: {p1['name']} {p1_total_tds} vs {p2['name']} {p2_total_tds}\n"
 
                 p1_rec = (s1[1] or 0) / g1
                 p2_rec = (s2[1] or 0) / g2
-                output += f"• Receptions/Game (PPR): {p1['name']} {p1_rec:.1f} vs {p2['name']} {p2_rec:.1f}\n"
+                output += f"- Receptions/Game (PPR): {p1['name']} {p1_rec:.1f} vs {p2['name']} {p2_rec:.1f}\n"
 
             elif pos in ['WR', 'TE']:
                 p1_rec_ypg = (s1[2] or 0) / g1
                 p2_rec_ypg = (s2[2] or 0) / g2
-                output += f"• Receiving Yards/Game: {p1['name']} {p1_rec_ypg:.1f} vs {p2['name']} {p2_rec_ypg:.1f}\n"
+                output += f"- Receiving Yards/Game: {p1['name']} {p1_rec_ypg:.1f} vs {p2['name']} {p2_rec_ypg:.1f}\n"
 
                 p1_rec = (s1[1] or 0) / g1
                 p2_rec = (s2[1] or 0) / g2
-                output += f"• Receptions/Game: {p1['name']} {p1_rec:.1f} vs {p2['name']} {p2_rec:.1f}\n"
+                output += f"- Receptions/Game: {p1['name']} {p1_rec:.1f} vs {p2['name']} {p2_rec:.1f}\n"
 
                 p1_tds = s1[3] or 0
                 p2_tds = s2[3] or 0
-                output += f"• Total TDs: {p1['name']} {p1_tds} vs {p2['name']} {p2_tds}\n"
+                output += f"- Total TDs: {p1['name']} {p1_tds} vs {p2['name']} {p2_tds}\n"
 
         # Injury considerations
         if p1['injury'] or p2['injury']:
             output += "\n[!] INJURY CONSIDERATIONS:\n"
             if p1['injury']:
-                output += f"• {p1['name']}: {p1['injury'][0] or 'Listed'} ({p1['injury'][1]})\n"
+                output += f"- {p1['name']}: {p1['injury'][0] or 'Listed'} ({p1['injury'][1]})\n"
             if p2['injury']:
-                output += f"• {p2['name']}: {p2['injury'][0] or 'Listed'} ({p2['injury'][1]})\n"
+                output += f"- {p2['name']}: {p2['injury'][0] or 'Listed'} ({p2['injury'][1]})\n"
 
         output += "\n" + "=" * 80 + "\n"
 
@@ -1279,17 +1278,18 @@ def search_player_play_by_play(
     **USAGE EXAMPLES:**
 
     User: "How has Derrick Henry been used this season?"
-    ✅ search_player_play_by_play("Derrick Henry")
-    ❌ Don't query games then call get_play_by_play multiple times
+    search_player_play_by_play("Derrick Henry")
+
+    Don't query games then call get_play_by_play multiple times
 
     User: "Show me Josh Allen's Week 5 plays"
-    ✅ search_player_play_by_play("Josh Allen", week=5)
+    search_player_play_by_play("Josh Allen", week=5)
 
     User: "What were Tyreek Hill's touchdowns this year?"
-    ✅ search_player_play_by_play("Tyreek Hill", scoring_only=True)
+    search_player_play_by_play("Tyreek Hill", scoring_only=True)
 
     User: "Analyze Saquon Barkley's usage trends"
-    ✅ search_player_play_by_play("Saquon Barkley")
+    search_player_play_by_play("Saquon Barkley")
 
     **REQUIREMENTS:**
     - Play-by-play data must be synced to database (sync_nfl_data.py pbp-all)
@@ -1302,7 +1302,6 @@ def search_player_play_by_play(
     4. Manually aggregate results across games
     """
     from pbp_player_search import search_player_plays, format_player_plays_report
-
     try:
         result = search_player_plays(
             player_name=player_name,
@@ -3208,20 +3207,20 @@ def analyze_defense_matchup(defense_team_name: str, opponent_player_name: Option
         if opponent_position == 'QB':
             pressure_rate = (defense_stats[1] + defense_stats[2]) / games_played  # sacks + qb_hits
             if pressure_rate >= 4.0:
-                output += f"• HIGH PRESSURE DEFENSE: {pressure_rate:.1f} total pressures/game (sacks + hits)\n"
-                output += "• QBs may struggle with time to throw - expect rushed passes\n"
+                output += f"- HIGH PRESSURE DEFENSE: {pressure_rate:.1f} total pressures/game (sacks + hits)\n"
+                output += "- QBs may struggle with time to throw - expect rushed passes\n"
             if defense_stats[3] >= 0.8:
-                output += f"• BALL HAWK SECONDARY: {defense_stats[3]:.1f} INT/game - risky matchup for turnovers\n"
+                output += f"- BALL HAWK SECONDARY: {defense_stats[3]:.1f} INT/game - risky matchup for turnovers\n"
 
         elif opponent_position in ['RB', 'FB']:
             if defense_stats[6] >= 2.0:
-                output += f"• STRONG RUN DEFENSE: {defense_stats[6]:.1f} tackles for loss/game\n"
-                output += "• RBs may struggle to find running lanes - check pass-catching ability\n"
+                output += f"- STRONG RUN DEFENSE: {defense_stats[6]:.1f} tackles for loss/game\n"
+                output += "- RBs may struggle to find running lanes - check pass-catching ability\n"
 
         elif opponent_position in ['WR', 'TE']:
             if defense_stats[4] >= 10.0:
-                output += f"• TIGHT COVERAGE: {defense_stats[4]:.1f} passes defended/game\n"
-                output += "• Expect contested catches and limited separation\n"
+                output += f"- TIGHT COVERAGE: {defense_stats[4]:.1f} passes defended/game\n"
+                output += "- Expect contested catches and limited separation\n"
 
         output += "\n"
         output += "RECOMMENDATION:\n"
@@ -4101,7 +4100,7 @@ Closed games = database (fast), in-progress = API
 **USE FOR SINGLE GAME ONLY**
 
 search_player_play_by_play(player_name, season_year, week, scoring_only, max_plays)
-**⚠️ ALWAYS USE THIS FOR PLAYER PERFORMANCE/USAGE ANALYSIS ⚠️**
+** ALWAYS USE THIS FOR PLAYER PERFORMANCE/USAGE ANALYSIS **
 - Searches ALL games for a player with ONE instant query (no API rate limits!)
 - Provides essential play-by-play context that stats alone cannot show
 - Use for: "How has [player] been used?", "Analyze [player]", "[player] touchdowns", etc.
@@ -4136,14 +4135,36 @@ verify_defense_stats(team, position, stats) - Verify defense stats accuracy
 
 **EXAMPLE:**
 User asks: "explain derrick henry bad season"
-✅ GOOD: Analyze data → "Actually, Henry is having a STRONG 2025 season: 354 yards, 4 TDs in 5 games..."
-❌ BAD: "I've pulled the data. What would you like to know?" ← NEVER DO THIS
+GOOD: Analyze data - "Actually, Henry is having a STRONG 2025 season: 354 yards, 4 TDs in 5 games..."
+BAD: "I've pulled the data. What would you like to know?" - NEVER DO THIS
 """,
     add_history_to_context=True,
+    num_history_runs=5,
     add_datetime_to_context=True,
     markdown=True,
     tool_call_limit=25,
+    show_tool_calls=False,
 )
     
 if __name__ == "__main__":
-    agent.print_response(prompt, stream=True)
+    from rich.console import Console
+    console = Console()
+    
+    console.print("[bold green]NFL Stats Agent Started[/bold green] (Type 'exit' to quit)")
+    
+    while True:
+        try:
+            user_input = input("\n\033[90mGet Stats: \033[0m")
+            if user_input.lower() in ["exit", "quit"]:
+                console.print("[yellow]Goodbye![/yellow]")
+                break
+            
+            if not user_input.strip():
+                continue
+                
+            agent.print_response(user_input, stream=True)
+            
+        except KeyboardInterrupt:
+            console.print("\n[yellow]Goodbye![/yellow]")
+            break
+
