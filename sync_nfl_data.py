@@ -5,7 +5,7 @@ import os
 from typing import Optional, Any, Dict
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "nfl.db")
+DB_PATH = os.path.join(BASE_DIR, "database/nfl.db")
 
 # Do not hardcode secrets in source. Set in your shell:
 #   export SPORTRADAR_API_KEY="..."
