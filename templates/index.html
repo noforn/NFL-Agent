@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NFL Agent</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #000000;
+            --sidebar-color: #0f0f0f;
+            --chat-bg: #000000;
+            --input-bg: #2b2b2b;
+            --user-msg-bg: #303030;
+            --bot-msg-bg: #000000;
+            /* Or transparent/blend */
+            --accent-color: #9b9b9b;
+            --text-color: #ffffff;
+            --secondary-text: #9b9b9b;
+            --border-color: #2b2b2b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background-color: var(--sidebar-color);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+            transition: transform 0.3s ease;
+        }
+
+        .new-chat-btn {
+            background-color: var(--text-color);
+            color: var(--bg-color);
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            transition: opacity 0.2s;
+        }
+
+        .new-chat-btn:hover {
+            opacity: 0.9;
+        }
+
+        .history-list {
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            padding: 10px;
+            border-radius: 5px;
+            color: var(--secondary-text);
+            cursor: pointer;
+            margin-bottom: 5px;
+            transition: background 0.2s;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .history-item .title {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex-grow: 1;
+            margin-right: 10px;
+        }
+
+        .history-item:hover,
+        .history-item.active {
+            background-color: var(--input-bg);
+            color: var(--text-color);
+        }
+
+        .history-item .delete-btn {
+            background: none;
+            border: none;
+            color: var(--secondary-text);
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s, color 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px;
+            border-radius: 4px;
+        }
+
+        .history-item:hover .delete-btn,
+        .history-item.active .delete-btn {
+            opacity: 1;
+        }
+
+        .history-item .delete-btn:hover {
+            color: #ff5555;
+            background-color: rgba(255, 85, 85, 0.1);
+        }
+
+        /* Main Chat Area */
+        .main-chat {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--chat-bg);
+            position: relative;
+        }
+
+        .chat-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 40px 10%;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            scroll-behavior: smooth;
+        }
+
+        @media (min-width: 1200px) {
+            .chat-container {
+                padding: 40px 20%;
+            }
+        }
+
+        .message {
+            display: flex;
+            gap: 15px;
+            max-width: 100%;
+            opacity: 0;
+            transform: translateY(10px);
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .avatar.agent {
+            background: linear-gradient(135deg, #e0e0e0, #9b9b9b);
+            color: #000000;
+        }
+
+        .avatar.user {
+            background-color: var(--user-msg-bg);
+            color: var(--text-color);
+        }
+
+        .message-content {
+            flex-grow: 1;
+            line-height: 1.6;
+            font-size: 0.95rem;
+        }
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+
+        .message.user .message-content {
+            background-color: var(--user-msg-bg);
+            padding: 12px 16px;
+            border-radius: 12px;
+            border-top-right-radius: 2px;
+        }
+
+        .message.agent .message-content {
+            padding-top: 5px;
+        }
+
+        /* Markdown Styles */
+        .message-content p {
+            margin-bottom: 10px;
+        }
+
+        .message-content p:last-child {
+            margin-bottom: 0;
+        }
+
+        .message-content strong {
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .message-content code {
+            background-color: #1a1a1a;
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+
+        .message-content pre {
+            background-color: #1a1a1a;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+
+        /* Table Styles */
+        .message-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 0.9em;
+        }
+
+        .message-content th,
+        .message-content td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .message-content th {
+            font-weight: 600;
+            color: #ffffff;
+            border-bottom: 2px solid var(--accent-color);
+        }
+
+        .message-content tr:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        /* Input Area */
+        .input-area {
+            padding: 20px 10%;
+            background-color: var(--bg-color);
+            /* blends in */
+            /* border-top: 1px solid var(--border-color); */
+        }
+
+        @media (min-width: 1200px) {
+            .input-area {
+                padding: 20px 20%;
+            }
+        }
+
+        .input-wrapper {
+            position: relative;
+            background-color: var(--input-bg);
+            border-radius: 12px;
+            padding: 10px 15px;
+            border: 1px solid var(--border-color);
+            transition: border-color 0.2s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .input-wrapper:focus-within {
+            border-color: var(--accent-color);
+        }
+
+        textarea {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: var(--text-color);
+            font-family: inherit;
+            font-size: 1rem;
+            resize: none;
+            height: 24px;
+            max-height: 200px;
+            outline: none;
+            padding-right: 40px;
+        }
+
+        .send-btn {
+            position: absolute;
+            right: 10px;
+            bottom: 8px;
+            background: none;
+            border: none;
+            color: var(--accent-color);
+            cursor: pointer;
+            padding: 5px;
+            transition: color 0.2s;
+        }
+
+        .send-btn:hover {
+            color: #ffffff;
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Typing Indicator */
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 10px 0;
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            background-color: var(--accent-color);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .dot:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+
+        .dot:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            80%,
+            100% {
+                transform: scale(0);
+            }
+
+            40% {
+                transform: scale(1);
+            }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--input-bg);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #444;
+        }
+    </style>
+    <!-- Marked.js for markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <button class="new-chat-btn" onclick="startNewChat()">
+            + New Chat
+        </button>
+        <div class="history-list" id="historyList">
+            <!-- History items will be added here -->
+        </div>
+    </div>
+
+    <div class="main-chat">
+        <div class="chat-container" id="chatContainer">
+            <!-- Welcome Message -->
+            <div class="message agent">
+                <div class="avatar agent">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                        <path d="M12 2L15.09 9.26L22 12L15.09 14.74L12 22L8.91 14.74L2 12L8.91 9.26L12 2Z"></path>
+                    </svg>
+                </div>
+                <div class="message-content">
+                    <p>What would you like to know?</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="input-wrapper">
+                <textarea id="userInput" placeholder="Ask about NFL stats..." rows="1" oninput="autoResize(this)"
+                    onkeydown="handleKeyDown(event)"></textarea>
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sessionId = localStorage.getItem('nfl_agent_session_id');
+        if (!sessionId) {
+            sessionId = crypto.randomUUID();
+            localStorage.setItem('nfl_agent_session_id', sessionId);
+        }
+
+        // Chat metadata (id, title)
+        let chats = JSON.parse(localStorage.getItem('nfl_agent_chats') || '[]');
+
+        function renderHistory() {
+            const list = document.getElementById('historyList');
+            list.innerHTML = '';
+            chats.forEach((chat, index) => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                if (chat.id === sessionId) div.classList.add('active');
+
+                // Chat title
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'title';
+                titleSpan.textContent = chat.title || 'New Chat ' + (index + 1);
+                div.onclick = () => loadChat(chat.id);
+
+                // Delete button
+                const delBtn = document.createElement('button');
+                delBtn.className = 'delete-btn';
+                delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
+                delBtn.onclick = (e) => deleteChat(chat.id, e);
+
+                div.appendChild(titleSpan);
+                div.appendChild(delBtn);
+                list.appendChild(div);
+            });
+
+            // Add current session if not in list (and not just deleted)
+            if (!chats.find(c => c.id === sessionId)) {
+                const div = document.createElement('div');
+                div.className = 'history-item active';
+
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'title';
+                titleSpan.textContent = 'Current Chat';
+
+                div.appendChild(titleSpan);
+                div.onclick = () => loadChat(sessionId);
+                list.appendChild(div);
+            }
+        }
+
+        // Initial Load
+        renderHistory();
+        loadChat(sessionId);
+
+        function startNewChat() {
+            const newId = crypto.randomUUID();
+            loadChat(newId);
+        }
+
+        function loadChat(id) {
+            sessionId = id;
+            localStorage.setItem('nfl_agent_session_id', sessionId);
+            renderHistory();
+
+            const container = document.getElementById('chatContainer');
+            container.innerHTML = ''; // Clear current view
+
+            const messages = JSON.parse(localStorage.getItem('nfl_agent_msgs_' + id) || '[]');
+
+            if (messages.length === 0) {
+                // New chat welcome message
+                container.innerHTML = `
+                    <div class="message agent">
+                        <div class="avatar agent">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                                <path d="M12 2L15.09 9.26L22 12L15.09 14.74L12 22L8.91 14.74L2 12L8.91 9.26L12 2Z"></path>
+                            </svg>
+                        </div>
+                        <div class="message-content">
+                            <p>What would you like to know?</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                // Render saved messages
+                messages.forEach(msg => {
+                    addMessage(msg.content, msg.role, false); // false = don't save again
+                });
+            }
+
+            // Scroll to bottom
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function deleteChat(id, event) {
+            event.stopPropagation();
+            if (!confirm('Delete this chat?')) return;
+
+            // Remove metadata
+            chats = chats.filter(c => c.id !== id);
+            localStorage.setItem('nfl_agent_chats', JSON.stringify(chats));
+
+            // Remove messages
+            localStorage.removeItem('nfl_agent_msgs_' + id);
+
+            if (id === sessionId) {
+                startNewChat();
+            } else {
+                renderHistory();
+            }
+        }
+
+        function saveToHistory(id, role, content) {
+            const key = 'nfl_agent_msgs_' + id;
+            const msgs = JSON.parse(localStorage.getItem(key) || '[]');
+            msgs.push({ role, content });
+            localStorage.setItem(key, JSON.stringify(msgs));
+        }
+
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        }
+
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('userInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            input.value = '';
+            input.style.height = '24px';
+
+            // Add user message to UI and Storage
+            addMessage(message, 'user', true);
+
+            // Add typing indicator
+            const typingId = addTypingIndicator();
+
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message, session_id: sessionId })
+                });
+
+                const data = await response.json();
+
+                removeMessage(typingId);
+
+                if (data.error) {
+                    addMessage('Error: ' + data.error, 'agent', false); // Don't save errors usually, or maybe yes? Let's say no for now to keep clean
+                } else {
+                    addMessage(data.response, 'agent', true);
+                    updateHistoryTitle(message);
+                }
+            } catch (err) {
+                removeMessage(typingId);
+                addMessage('Network error. Please try again.', 'agent', false);
+            }
+        }
+
+        function addMessage(text, sender, save = false) {
+            // Save if requested
+            if (save) {
+                saveToHistory(sessionId, sender, text);
+            }
+
+            const container = document.getElementById('chatContainer');
+            const div = document.createElement('div');
+            div.className = `message ${sender}`;
+
+            const avatar = document.createElement('div');
+            avatar.className = `avatar ${sender}`;
+
+            if (sender === 'user') {
+                avatar.textContent = 'U';
+            } else {
+                avatar.innerHTML = `
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                        <path d="M12 2L15.09 9.26L22 12L15.09 14.74L12 22L8.91 14.74L2 12L8.91 9.26L12 2Z"></path>
+                    </svg>
+                `;
+            }
+
+            const content = document.createElement('div');
+            content.className = 'message-content';
+
+            if (sender === 'agent') {
+                content.innerHTML = marked.parse(text);
+            } else {
+                content.textContent = text;
+            }
+
+            div.appendChild(avatar);
+            div.appendChild(content);
+            container.appendChild(div);
+
+            container.scrollTop = container.scrollHeight;
+            return div.id;
+        }
+
+        function addTypingIndicator() {
+            const container = document.getElementById('chatContainer');
+            const id = 'typing-' + Date.now();
+            const div = document.createElement('div');
+            div.className = 'message agent';
+            div.id = id;
+
+            div.innerHTML = `
+                <div class="avatar agent">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                        <path d="M12 2L15.09 9.26L22 12L15.09 14.74L12 22L8.91 14.74L2 12L8.91 9.26L12 2Z"></path>
+                    </svg>
+                </div>
+                <div class="message-content">
+                    <div class="typing-indicator">
+                        <div class="dot"></div>
+                        <div class="dot"></div>
+                        <div class="dot"></div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+        function removeMessage(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function updateHistoryTitle(firstMessage) {
+            const existing = chats.find(c => c.id === sessionId);
+            if (!existing) {
+                const title = firstMessage.substring(0, 30) + (firstMessage.length > 30 ? '...' : '');
+                chats.unshift({ id: sessionId, title });
+                localStorage.setItem('nfl_agent_chats', JSON.stringify(chats));
+                renderHistory();
+            }
+        }
+    </script>
+</body>
+
+</html>
