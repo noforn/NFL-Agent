@@ -1,16 +1,46 @@
 import sqlite3
 import requests
 from datetime import datetime
+import os
+from typing import Optional, Any, Dict
 
-API_KEY = "rwefJGewcrsjVQMJih1p8SALNNYQz7d4GP0dgj0X"
-DB_PATH = "nfl.db"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "nfl.db")
 
-def api_call(url):
-    """Make API call with error handling"""
-    headers = {'accept': 'application/json', 'x-api-key': API_KEY}
-    response = requests.get(url, headers=headers)
+# Do not hardcode secrets in source. Set in your shell:
+#   export SPORTRADAR_API_KEY="..."
+API_KEY = os.getenv("SPORTRADAR_API_KEY", "").strip()
+
+def api_call(url: str, *, timeout_s: int = 30) -> Optional[Dict[str, Any]]:
+    """Make an API call with basic error handling + useful diagnostics."""
+    if not API_KEY:
+        print("[CONFIG ERROR] Missing SPORTRADAR_API_KEY environment variable.")
+        print("  Example: export SPORTRADAR_API_KEY='your_key_here'")
+        return None
+
+    headers = {"accept": "application/json", "x-api-key": API_KEY}
+    try:
+        response = requests.get(url, headers=headers, timeout=timeout_s)
+    except requests.RequestException as e:
+        print(f"[API ERROR] Request failed for {url}: {e}")
+        return None
+
     if response.status_code == 200:
-        return response.json()
+        try:
+            return response.json()
+        except Exception as e:
+            print(f"[API ERROR] Failed to parse JSON for {url}: {e}")
+            print(f"  response_head={response.text[:300]!r}")
+            return None
+
+    # Surface what the current code was hiding (this is why sync can appear to 'do nothing').
+    print(f"[API ERROR] {response.status_code} for {url}")
+    body_head = (response.text or "").strip().replace("\n", " ")
+    if body_head:
+        print(f"  response_head={body_head[:300]!r}")
+    if response.status_code == 403:
+        print("  Hint: 403 'Authentication Error' usually means the API key is invalid/expired,")
+        print("        not enabled for this endpoint, or restricted by plan/IP.")
     return None
 
 def sync_teams():
@@ -136,6 +166,74 @@ def sync_current_week(fetch_all_stats=True):
         sync_game_stats(game_id)
     
     print(f"Synced current week: {len(all_games)} total games, {len(closed_games)} closed, {len(games_to_sync)} with detailed statistics")
+
+def sync_week(week: int, year: int = 2025, season_type: str = "REG", fetch_all_stats: bool = True):
+    """Sync a specific week by pulling the season schedule then filtering to that week.
+
+    This avoids relying on the 'current_week' endpoint (which changes over time) and makes
+    `python sync_nfl_data.py week 14` actually mean Week 14.
+    """
+    print(f"Syncing Week {week} games for {year} {season_type}...")
+    data = api_call(f"https://api.sportradar.com/nfl/official/trial/v7/en/games/{year}/{season_type}/schedule.json")
+    if not data:
+        return
+
+    target_week = None
+    for w in data.get("weeks", []):
+        if int(w.get("sequence", -1)) == int(week):
+            target_week = w
+            break
+
+    if not target_week:
+        print(f"  No week={week} found in schedule for {year} {season_type}.")
+        return
+
+    games = target_week.get("games", []) or []
+    if not games:
+        print(f"  Week {week} has 0 games in schedule payload.")
+        return
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+
+    closed_games = []
+    all_games = []
+    for game in games:
+        cursor.execute(
+            '''
+            INSERT OR REPLACE INTO games
+            (game_id, scheduled, status, week, season_year, home_team_id, away_team_id, home_score, away_score)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''',
+            (
+                game["id"],
+                game.get("scheduled"),
+                game.get("status"),
+                int(week),
+                int(year),
+                game["home"]["id"],
+                game["away"]["id"],
+                game.get("scoring", {}).get("home_points", 0),
+                game.get("scoring", {}).get("away_points", 0),
+            ),
+        )
+
+        all_games.append(game["id"])
+        if game.get("status") == "closed":
+            closed_games.append(game["id"])
+
+    conn.commit()
+    conn.close()
+
+    games_to_sync = all_games if fetch_all_stats else closed_games
+    print(f"Fetching detailed statistics for {len(games_to_sync)} games...")
+    for game_id in games_to_sync:
+        sync_game_stats(game_id)
+
+    print(
+        f"Synced Week {week}: {len(all_games)} total games, {len(closed_games)} closed, "
+        f"{len(games_to_sync)} with detailed statistics"
+    )
 
 def sync_season_schedule(year, season_type='REG'):
     """Sync full season schedule
@@ -786,8 +884,17 @@ if __name__ == "__main__":
             update_closed_games()
         
         elif command == "week":
-            # Sync current week with detailed statistics for all games
-            sync_current_week(fetch_all_stats=True)
+            # Usage:
+            #   python sync_nfl_data.py week                -> current week
+            #   python sync_nfl_data.py week 14             -> week 14 (defaults: 2025 REG)
+            #   python sync_nfl_data.py week 14 2025 REG    -> week 14, 2025 REG
+            if len(sys.argv) > 2:
+                week = int(sys.argv[2])
+                year = int(sys.argv[3]) if len(sys.argv) > 3 else 2025
+                season_type = sys.argv[4] if len(sys.argv) > 4 else "REG"
+                sync_week(week, year=year, season_type=season_type, fetch_all_stats=True)
+            else:
+                sync_current_week(fetch_all_stats=True)
         
         elif command == "game":
             # Sync specific game
@@ -827,7 +934,7 @@ if __name__ == "__main__":
             print("Usage: python sync_nfl_data.py <command> [args]")
             print("\nCommands:")
             print("  full                          - Quick sync: teams, players, current week with detailed stats, injuries, and depth charts")
-            print("  week                          - Sync current week with detailed game statistics")
+            print("  week [week] [year] [type]     - Sync current week OR a specific week (default: week=current, year=2025, type=REG)")
             print("  comprehensive [year] [type]   - Full sync with season schedule and play-by-play (default: 2025 REG)")
             print("  season [year] [type]          - Sync season schedule (default: 2025 REG)")
             print("  closed                        - Sync all closed games without stats")

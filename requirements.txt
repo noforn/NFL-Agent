@@ -1,0 +1,4 @@
+agno
+requests
+openai-agents
+sqlalchemy
