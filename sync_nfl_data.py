@@ -853,6 +853,110 @@ def comprehensive_sync(year=2025, season_type='REG', include_pbp=True):
         sync_all_play_by_play()
     print("Comprehensive sync complete!")
 
+def sync_player_stats(player_name: str, year: int = 2025):
+    """Sync and display stats for a specific player"""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    # 1. Find the player
+    print(f"Searching for player '{player_name}'...")
+    cursor.execute("SELECT player_id, name, team_id, position FROM players WHERE name LIKE ?", (f"%{player_name}%",))
+    matches = cursor.fetchall()
+    
+    if not matches:
+        print(f"No player found matching '{player_name}'. Try running 'full' sync first if the player is missing.")
+        conn.close()
+        return
+    
+    if len(matches) > 1:
+        print(f"Multiple matches found for '{player_name}':")
+        for p in matches:
+            print(f"  - {p[1]} ({p[3]}) - Team ID: {p[2]}")
+        print("Please be more specific.")
+        conn.close()
+        return
+    
+    player_id, full_name, team_id, position = matches[0]
+    print(f"Found {full_name} ({position})")
+    
+    # 2. Find all closed games for this player's team in the target year
+    print(f"Finding games for team {team_id} in {year}...")
+    cursor.execute('''
+        SELECT game_id, week, status, home_team_id, away_team_id 
+        FROM games 
+        WHERE (home_team_id = ? OR away_team_id = ?) 
+        AND season_year = ? 
+        AND status = 'closed'
+        ORDER BY week
+    ''', (team_id, team_id, year))
+    
+    games = cursor.fetchall()
+    
+    if not games:
+        print(f"No closed games found for team {team_id} in {year}. Maybe run 'season' or 'comprehensive' sync?")
+    else:
+        print(f"Found {len(games)} closed games. Syncing stats...")
+        for game in games:
+            game_id = game[0]
+            sync_game_stats(game_id)
+            
+    # 3. Query and display the stats
+    print(f"\nSeason Stats for {full_name} ({year}):")
+    print("-" * 60)
+    
+    # We'll just dump all columns from player_stats for this player
+    cursor.execute('''
+        SELECT 
+            g.week,
+            ps.passing_yards, ps.passing_tds, ps.passing_interceptions,
+            ps.rushing_yards, ps.rushing_tds,
+            ps.receptions, ps.receiving_yards, ps.receiving_tds
+        FROM player_stats ps
+        JOIN games g ON ps.game_id = g.game_id
+        WHERE ps.player_id = ? AND g.season_year = ?
+        ORDER BY g.week
+    ''', (player_id, year))
+    
+    stats = cursor.fetchall()
+    
+    if not stats:
+        print("No stats recorded for this player yet.")
+    else:
+        print(f"{'Week':<5} | {'Pass Yds':<10} {'Pass TD':<8} {'Int':<5} | {'Rush Yds':<10} {'Rush TD':<8} | {'Rec':<5} {'Rec Yds':<10} {'Rec TD':<8}")
+        print("-" * 80)
+        
+        totals = {
+            'pass_yds': 0, 'pass_td': 0, 'int': 0,
+            'rush_yds': 0, 'rush_td': 0,
+            'rec': 0, 'rec_yds': 0, 'rec_td': 0
+        }
+        
+        for row in stats:
+            week = row[0]
+            # Passing
+            p_yds, p_td, p_int = row[1] or 0, row[2] or 0, row[3] or 0
+            # Rushing
+            r_yds, r_td = row[4] or 0, row[5] or 0
+            # Receiving
+            rec, rec_yds, rec_td = row[6] or 0, row[7] or 0, row[8] or 0
+            
+            # Update totals
+            totals['pass_yds'] += p_yds
+            totals['pass_td'] += p_td
+            totals['int'] += p_int
+            totals['rush_yds'] += r_yds
+            totals['rush_td'] += r_td
+            totals['rec'] += rec
+            totals['rec_yds'] += rec_yds
+            totals['rec_td'] += rec_td
+            
+            print(f"{week:<5} | {p_yds:<10} {p_td:<8} {p_int:<5} | {r_yds:<10} {r_td:<8} | {rec:<5} {rec_yds:<10} {rec_td:<8}")
+            
+        print("-" * 80)
+        print(f"{'TOTAL':<5} | {totals['pass_yds']:<10} {totals['pass_td']:<8} {totals['int']:<5} | {totals['rush_yds']:<10} {totals['rush_td']:<8} | {totals['rec']:<5} {totals['rec_yds']:<10} {totals['rec_td']:<8}")
+
+    conn.close()
+
 if __name__ == "__main__":
     import sys
     
@@ -904,6 +1008,18 @@ if __name__ == "__main__":
             else:
                 print("Usage: python sync_nfl_data.py game <game_id>")
         
+        elif command == "player":
+            # Sync stats for a specific player
+            if len(sys.argv) > 2:
+                player_name = sys.argv[2]
+                # Allow for multi-word names if quoted args weren't used or if simple args
+                if len(sys.argv) > 3:
+                     # e.g. python sync_nfl_data.py player Josh Allen
+                    player_name = " ".join(sys.argv[2:])
+                sync_player_stats(player_name)
+            else:
+                print("Usage: python sync_nfl_data.py player <player_name>")
+        
         elif command == "injuries":
             # Sync injuries for specific week
             year = int(sys.argv[2]) if len(sys.argv) > 2 else 2025
@@ -940,6 +1056,7 @@ if __name__ == "__main__":
             print("  closed                        - Sync all closed games without stats")
             print("  update                        - Update/refresh all closed games")
             print("  game <game_id>                - Sync detailed statistics for a specific game")
+            print("  player <name>                 - Sync and display season stats for a specific player")
             print("  injuries [year] [type] [week] - Sync injury report (default: 2025 REG current week)")
             print("  depth [year] [type] [week]    - Sync depth charts (default: 2025 REG current week)")
             print("  pbp <game_id>                 - Sync play-by-play data for a specific game")

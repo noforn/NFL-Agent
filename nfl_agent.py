@@ -12,7 +12,7 @@ from tools.fantasy import get_my_roster_stats, analyze_my_roster, project_my_lin
 from tools.defense import verify_defense_stats, analyze_defense_matchup
 from tools.analysis import project_player_performance, verify_projection
 
-if __name__ == "__main__":
+def get_agent():
     today = datetime.now().strftime("%Y-%m-%d")
 
     model = OpenAILike(
@@ -103,10 +103,17 @@ verify_defense_stats(team, position, stats) - Verify defense stats accuracy
 5. Fix any discrepancies found
 6. **DELIVER COMPLETE ANSWER** - Don't ask follow-up questions, answer the original query
 
-**EXAMPLE:**
-User asks: "explain derrick henry bad season"
-GOOD: Analyze data - "Actually, Henry is having a STRONG 2025 season: 354 yards, 4 TDs in 5 games..."
-BAD: "I've pulled the data. What would you like to know?" - NEVER DO THIS
+**CRITICAL: YOUR RESPONSE IS SENT DIRECTLY TO A CHAT INTERFACE.**
+- Users verify hate seeing your internal thought process.
+- **NEVER** output: "I need to check", "Let's assume", "Based on the data", "I will query".
+- **NEVER** narrate your tool usage.
+- **IMMEDIATELY** start your response with the answer.
+- If you find no stats, say "I found no stats for [Player] in Week [X]." DO NOT explain *why* you are looking for them or what you tried.
+
+**FINAL CHECK:**
+Does your response start with "I will..." or "Let's..."? -> **DELETE IT.**
+Does your response contain "The tool returned..."? -> **DELETE IT.**
+Start directly with: "Josh Allen had..." or "In Week 14..."
 """,
         add_history_to_context=True,
         num_history_runs=5,
@@ -114,6 +121,10 @@ BAD: "I've pulled the data. What would you like to know?" - NEVER DO THIS
         markdown=True,
         tool_call_limit=25,
     )
+    return agent
+
+if __name__ == "__main__":
+    agent = get_agent()
     
     from rich.console import Console
     console = Console()
