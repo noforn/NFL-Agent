@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Optional
 import requests
 import json
+import readline
 
 today = datetime.now().strftime("%Y-%m-%d")
 
@@ -4143,18 +4144,19 @@ BAD: "I've pulled the data. What would you like to know?" - NEVER DO THIS
     add_datetime_to_context=True,
     markdown=True,
     tool_call_limit=25,
-    show_tool_calls=False,
 )
     
 if __name__ == "__main__":
     from rich.console import Console
     console = Console()
-    
-    console.print("[bold green]NFL Stats Agent Started[/bold green] (Type 'exit' to quit)")
+    console.print(f"\n[magenta]{'=' * console.width}[/magenta]")
+    console.print("[bold magenta]KnowBall[/bold magenta]", justify="center")
+    console.print(f"[magenta]{'=' * console.width}[/magenta]\n")
     
     while True:
         try:
-            user_input = input("\n\033[90mGet Stats: \033[0m")
+            console.print()
+            user_input = input("\001\033[90m\002Get Stats:\001\033[0m\002 ")
             if user_input.lower() in ["exit", "quit"]:
                 console.print("[yellow]Goodbye![/yellow]")
                 break
@@ -4162,9 +4164,9 @@ if __name__ == "__main__":
             if not user_input.strip():
                 continue
                 
-            agent.print_response(user_input, stream=True)
+            agent.print_response(user_input, stream=True, show_full_reasoning=False)
             
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, EOFError):
             console.print("\n[yellow]Goodbye![/yellow]")
             break
 
